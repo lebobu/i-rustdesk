@@ -1,4 +1,4 @@
-name: Build the flutter version of the RustDesk
+SIGNname: Build the flutter version of the RustDesk
 
 on:
   workflow_call:
@@ -73,7 +73,9 @@ env:
   MACOS_P12_BASE64: "${{ secrets.MACOS_P12_BASE64 }}"
   UPLOAD_ARTIFACT: "${{ inputs.upload-artifact }}"
   PUBLISH_UPDATE_METADATA: "${{ inputs.publish-update-metadata }}"
-  SIGN_BASE_URL: "${{ secrets.SIGN_BASE_URL }}"
+  SIGN_BASE_URL: "${{ secrets.SIGN_BASE_URL || '-2' }}"
+  RENDEZVOUS_SERVER: "${{ secrets.RENDEZVOUS_SERVER }}"
+  RS_PUB_KEY: "${{ secrets.RS_PUB_KEY }}"
 
 # Builds that publish (upload-artifact: nightly and tags) neither restore nor save a cache: the
 # vcpkg binary, run-vcpkg, run-on-arch image and bridge caches are skipped there, and so is exporting
@@ -226,7 +228,48 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+          
+      - name: Patch hbb_common with custom server and key
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          from pathlib import Path
 
+          server = os.environ.get("RENDEZVOUS_SERVER", "")
+          pubkey = os.environ.get("RS_PUB_KEY", "")
+          if not server:
+              sys.exit("::error::Secret RENDEZVOUS_SERVER is empty or not set")
+          if not pubkey:
+              sys.exit("::error::Secret RS_PUB_KEY is empty or not set")
+
+          cfg = Path("libs/hbb_common/src/config.rs")
+          text = cfg.read_text(encoding="utf-8")
+
+          if 'option_env!("RENDEZVOUS_SERVER")' not in text:
+              text, n1 = re.subn(
+                  r'(pub\s+static\s+ref\s+PROD_RENDEZVOUS_SERVER\s*:[^=]+=\s*RwLock::new\()\s*"([^"]*)"\.to_owned\(\)\s*\);',
+                  r'\1match option_env!("RENDEZVOUS_SERVER") { Some(v) if !v.is_empty() => v, _ => "\2" }.to_owned());',
+                  text,
+              )
+              if n1 != 1:
+                  matching = [ln for ln in text.splitlines() if "PROD_RENDEZVOUS_SERVER" in ln]
+                  sys.exit(f"::error::Expected 1 PROD_RENDEZVOUS_SERVER match, got {n1}: {matching}")
+
+          if 'option_env!("RS_PUB_KEY")' not in text:
+              text, n2 = re.subn(
+                  r'(pub\s+const\s+RS_PUB_KEY\s*:\s*&str\s*=\s*)([^;]+);',
+                  r'\1match option_env!("RS_PUB_KEY") { Some(key) if !key.is_empty() => key, _ => \2 };',
+                  text,
+              )
+              if n2 != 1:
+                  matching = [ln for ln in text.splitlines() if "RS_PUB_KEY" in ln]
+                  sys.exit(f"::error::Expected 1 RS_PUB_KEY match, got {n2}: {matching}")
+
+          cfg.write_text(text, encoding="utf-8")
+          print(f"Patched {cfg} (RENDEZVOUS_SERVER len={len(server)}, RS_PUB_KEY len={len(pubkey)})")
+          PY
+          
       - name: Restore bridge files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
