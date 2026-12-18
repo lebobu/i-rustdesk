@@ -250,7 +250,7 @@ jobs:
           if 'option_env!("RENDEZVOUS_SERVER")' not in text:
               text, n1 = re.subn(
                   r'(pub\s+static\s+ref\s+PROD_RENDEZVOUS_SERVER\s*:[^=]+=\s*RwLock::new\()\s*"([^"]*)"\.to_owned\(\)\s*\);',
-                  lambda m: f'{m.group(1)}match option_env!("RENDEZVOUS_SERVER") {{ Some("") | None => "{m.group(2)}", Some(v) => v }}.to_owned());',
+                  lambda m: f'{m.group(1)}match option_env!("RENDEZVOUS_SERVER") {{ Some(v) => if v.is_empty() {{ "{m.group(2)}" }} else {{ v }}, None => "{m.group(2)}" }}.to_owned());',
                   text,
               )
               if n1 != 1:
@@ -259,8 +259,8 @@ jobs:
 
           if 'option_env!("RS_PUB_KEY")' not in text:
               text, n2 = re.subn(
-                  r'(pub\s+const\s+RS_PUB_KEY\s*:\s*&(?:\'static\s+)?str\s*=\s*)([^;]+);',
-                  lambda m: f'{m.group(1)}match option_env!("RS_PUB_KEY") {{ Some("") | None => {m.group(2).strip()}, Some(key) => key }};',
+                  r"(pub\s+const\s+RS_PUB_KEY\s*:\s*&(?:'static\s+)?str\s*=\s*)([^;]+);",
+                  lambda m: f'{m.group(1)}match option_env!("RS_PUB_KEY") {{ Some(key) => if key.is_empty() {{ {m.group(2).strip()} }} else {{ key }}, None => {m.group(2).strip()} }};',
                   text,
               )
               if n2 != 1:
@@ -1139,7 +1139,7 @@ jobs:
           if 'option_env!("RENDEZVOUS_SERVER")' not in text:
               text, n1 = re.subn(
                   r'(pub\s+static\s+ref\s+PROD_RENDEZVOUS_SERVER\s*:[^=]+=\s*RwLock::new\()\s*"([^"]*)"\.to_owned\(\)\s*\);',
-                  lambda m: f'{m.group(1)}match option_env!("RENDEZVOUS_SERVER") {{ Some("") | None => "{m.group(2)}", Some(v) => v }}.to_owned());',
+                  lambda m: f'{m.group(1)}match option_env!("RENDEZVOUS_SERVER") {{ Some(v) => if v.is_empty() {{ "{m.group(2)}" }} else {{ v }}, None => "{m.group(2)}" }}.to_owned());',
                   text,
               )
               if n1 != 1:
@@ -1148,8 +1148,8 @@ jobs:
 
           if 'option_env!("RS_PUB_KEY")' not in text:
               text, n2 = re.subn(
-                  r'(pub\s+const\s+RS_PUB_KEY\s*:\s*&(?:\'static\s+)?str\s*=\s*)([^;]+);',
-                  lambda m: f'{m.group(1)}match option_env!("RS_PUB_KEY") {{ Some("") | None => {m.group(2).strip()}, Some(key) => key }};',
+                  r"(pub\s+const\s+RS_PUB_KEY\s*:\s*&(?:'static\s+)?str\s*=\s*)([^;]+);",
+                  lambda m: f'{m.group(1)}match option_env!("RS_PUB_KEY") {{ Some(key) => if key.is_empty() {{ {m.group(2).strip()} }} else {{ key }}, None => {m.group(2).strip()} }};',
                   text,
               )
               if n2 != 1:
